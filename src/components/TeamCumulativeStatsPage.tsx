@@ -707,9 +707,6 @@ export const TeamCumulativeStatsPage: React.FC<
                           棒次
                         </th>
                         <th className="py-2 px-1.5 text-right font-semibold whitespace-nowrap border-b border-slate-200 bg-white">
-                          打席
-                        </th>
-                        <th className="py-2 px-1.5 text-right font-semibold whitespace-nowrap border-b border-slate-200 bg-white">
                           打數
                         </th>
                         <th className="py-2 px-1.5 text-right font-semibold whitespace-nowrap border-b border-slate-200 bg-white">
@@ -753,9 +750,6 @@ export const TeamCumulativeStatsPage: React.FC<
                             {gb.slots.length > 0
                               ? gb.slots.map((s) => `${s}棒`).join('、')
                               : '---'}
-                          </td>
-                          <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 bg-white group-hover:bg-slate-50 border-b border-slate-100 group-last:border-b-0 transition-colors">
-                            {gb.pa}
                           </td>
                           <td className="py-2.5 px-1.5 text-right font-mono-tabular text-slate-700 bg-white group-hover:bg-slate-50 border-b border-slate-100 group-last:border-b-0 transition-colors">
                             {gb.ab}
