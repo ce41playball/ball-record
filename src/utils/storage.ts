@@ -1,10 +1,11 @@
-import { GameRecord, PlayerLineupSlot } from '../types/baseball';
+import { GameRecord, PlayerLineupSlot, RosterPlayer } from '../types/baseball';
 
 const STORAGE_KEY = 'diamondlog_baseball_tracker_v1';
 
 export interface StoredAppState {
   activeGameId: string;
   games: GameRecord[];
+  roster: RosterPlayer[];
 }
 
 export const MAX_LINEUP_SLOTS = 15;
@@ -29,6 +30,53 @@ const LEGACY_EXTRA_DEFAULT_NAMES: Record<number, string> = {
   14: '第十四棒選手',
   15: '第十五棒選手',
 };
+
+const DEFAULT_STARTER_PLACEHOLDERS = new Set([
+  '第一棒',
+  '第二棒',
+  '第三棒',
+  '第四棒',
+  '第五棒',
+  '第六棒',
+  '第七棒',
+  '第八棒',
+  '第九棒',
+  ...Object.values(LEGACY_STARTER_DEFAULT_NAMES),
+  ...Object.values(LEGACY_EXTRA_DEFAULT_NAMES),
+]);
+
+export function isPlaceholderPlayerName(name: string): boolean {
+  const trimmed = name.trim();
+  return trimmed === '' || DEFAULT_STARTER_PLACEHOLDERS.has(trimmed);
+}
+
+export function extractUnregisteredPlayersFromGames(
+  games: GameRecord[],
+  existingRoster: RosterPlayer[] = []
+): Omit<RosterPlayer, 'id' | 'createdAt'>[] {
+  const existingNames = new Set(
+    existingRoster.map((p) => p.name.trim().toLowerCase())
+  );
+  const discovered: Omit<RosterPlayer, 'id' | 'createdAt'>[] = [];
+  const seen = new Set<string>();
+
+  for (const game of games) {
+    for (const member of game.lineup) {
+      const trimmedName = member.name.trim();
+      if (isPlaceholderPlayerName(trimmedName)) continue;
+      const key = trimmedName.toLowerCase();
+      if (existingNames.has(key) || seen.has(key)) continue;
+      seen.add(key);
+      discovered.push({
+        name: trimmedName,
+        number: member.number.trim(),
+        defaultPosition: member.position?.trim() || '',
+      });
+    }
+  }
+
+  return discovered;
+}
 
 export function createDefaultLineup(): PlayerLineupSlot[] {
   const defaultNumbers = [
@@ -92,6 +140,36 @@ function normalizeLineup(
   });
 }
 
+function normalizeRoster(rawRoster?: unknown): RosterPlayer[] {
+  if (!Array.isArray(rawRoster)) return [];
+  const seen = new Set<string>();
+  const normalized: RosterPlayer[] = [];
+  rawRoster.forEach((item, index) => {
+    if (!item || typeof item !== 'object') return;
+    const candidate = item as Partial<RosterPlayer>;
+    const name = typeof candidate.name === 'string' ? candidate.name.trim() : '';
+    if (!name) return;
+    const key = name.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    normalized.push({
+      id:
+        typeof candidate.id === 'string' && candidate.id.trim()
+          ? candidate.id
+          : `player_${Date.now()}_${index}`,
+      name,
+      number: typeof candidate.number === 'string' ? candidate.number.trim() : '',
+      defaultPosition:
+        typeof candidate.defaultPosition === 'string'
+          ? candidate.defaultPosition.trim()
+          : '',
+      createdAt:
+        typeof candidate.createdAt === 'number' ? candidate.createdAt : Date.now(),
+    });
+  });
+  return normalized;
+}
+
 export function createNewGame(overrides?: Partial<GameRecord>): GameRecord {
   const now = Date.now();
   const today = new Date().toISOString().slice(0, 10);
@@ -124,7 +202,7 @@ export function loadStoredState(): StoredAppState {
   try {
     const raw = window.localStorage.getItem(STORAGE_KEY);
     if (raw) {
-      const parsed = JSON.parse(raw) as StoredAppState;
+      const parsed = JSON.parse(raw) as Partial<StoredAppState>;
       if (parsed && Array.isArray(parsed.games) && parsed.games.length > 0) {
         const normalizedGames = parsed.games.map((g) => ({
           ...g,
@@ -134,11 +212,24 @@ export function loadStoredState(): StoredAppState {
         const activeExists = normalizedGames.some(
           (g) => g.id === parsed.activeGameId
         );
+        const hasStoredRoster = Array.isArray(parsed.roster);
+        const roster = hasStoredRoster
+          ? normalizeRoster(parsed.roster)
+          : extractUnregisteredPlayersFromGames(normalizedGames).map(
+              (p, idx) => ({
+                id: `player_seed_${Date.now()}_${idx}`,
+                name: p.name,
+                number: p.number,
+                defaultPosition: p.defaultPosition,
+                createdAt: Date.now() + idx,
+              })
+            );
         return {
           activeGameId: activeExists
-            ? parsed.activeGameId
+            ? (parsed.activeGameId as string)
             : normalizedGames[0].id,
           games: normalizedGames,
+          roster,
         };
       }
     }
@@ -150,6 +241,7 @@ export function loadStoredState(): StoredAppState {
   return {
     activeGameId: initialGame.id,
     games: [initialGame],
+    roster: [],
   };
 }
 

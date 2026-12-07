@@ -5,51 +5,51 @@ import {
   Copy,
   Download,
   FileSpreadsheet,
+  ListChecks,
   Minus,
   Plus,
   PlusCircle,
   Trash2,
+  UserPlus,
 } from 'lucide-react';
-import { GameRecord, PlayerLineupSlot } from '../types/baseball';
+import {
+  FIELDING_POSITIONS,
+  GameRecord,
+  PlayerLineupSlot,
+  RosterPlayer,
+} from '../types/baseball';
 import {
   formatGameSummaryText,
   generateCsvExport,
 } from '../utils/baseballEngine';
 
-const FIELDING_POSITIONS = [
-  '投',
-  '捕',
-  '一',
-  '二',
-  '三',
-  '遊',
-  '左',
-  '中',
-  '右',
-  'SF',
-  'DH',
-] as const;
-
 interface LineupAndExportPanelProps {
   activeGame: GameRecord;
   allGames: GameRecord[];
+  roster: RosterPlayer[];
   onUpdateGameMeta: (patch: Partial<GameRecord>) => void;
   onUpdateLineupMember: (slot: number, patch: Partial<PlayerLineupSlot>) => void;
   onCreateNewGame: () => void;
   onSwitchGame: (gameId: string) => void;
   onDeleteGame: (gameId: string) => void;
+  onOpenRosterPage: () => void;
 }
 
 export const LineupAndExportPanel: React.FC<LineupAndExportPanelProps> = ({
   activeGame,
   allGames,
+  roster,
   onUpdateGameMeta,
   onUpdateLineupMember,
   onCreateNewGame,
   onSwitchGame,
   onDeleteGame,
+  onOpenRosterPage,
 }) => {
   const [copiedText, setCopiedText] = useState(false);
+  const [manualInputSlots, setManualInputSlots] = useState<
+    Record<number, boolean>
+  >({});
 
   const handleCopySummary = async () => {
     const summary = formatGameSummaryText(activeGame);
@@ -232,14 +232,40 @@ export const LineupAndExportPanel: React.FC<LineupAndExportPanelProps> = ({
 
       {/* 1~15 Lineup Roster Editor */}
       <section className="bg-white border border-slate-200 rounded-2xl p-4 space-y-3">
-        <div>
-          <h2 className="text-base font-bold text-slate-900">
-            先發打序名單（1～{activeGame.lineup.length}棒）
-          </h2>
-          <p className="text-xs text-slate-500 mt-0.5">
-            第 10～15 棒姓名空白代表未安排出場，填寫姓名後將顯示於記分輸入頁面
-          </p>
+        <div className="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h2 className="text-base font-bold text-slate-900">
+              先發打序名單（1～{activeGame.lineup.length}棒）
+            </h2>
+            <p className="text-xs text-slate-500 mt-0.5">
+              可從下拉選單挑選已登錄球員（自動帶入背號與預設守位）；第 10～15 棒空白代表未安排出場
+            </p>
+          </div>
+
+          <button
+            type="button"
+            onClick={onOpenRosterPage}
+            className="min-h-[38px] px-3 py-1.5 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-[#1E3A8A] text-xs font-semibold inline-flex items-center gap-1.5 transition-colors whitespace-nowrap shrink-0"
+          >
+            <UserPlus className="w-3.5 h-3.5" aria-hidden="true" />
+            <span>登錄球員名單</span>
+          </button>
         </div>
+
+        {roster.length === 0 && (
+          <div className="rounded-xl border border-dashed border-slate-300 bg-slate-50 px-3 py-2.5 flex flex-wrap items-center justify-between gap-2">
+            <span className="text-xs text-slate-600">
+              尚未建立本隊球員名單，登錄後即可直接透過選單選擇先發球員
+            </span>
+            <button
+              type="button"
+              onClick={onOpenRosterPage}
+              className="text-xs font-semibold text-[#1E3A8A] hover:underline whitespace-nowrap"
+            >
+              前往登錄 →
+            </button>
+          </div>
+        )}
 
         <div className="flex items-center gap-1.5 sm:gap-2 text-[11px] font-semibold text-slate-400 px-0.5">
           <span className="w-8 sm:w-9 shrink-0">棒次</span>
@@ -254,6 +280,20 @@ export const LineupAndExportPanel: React.FC<LineupAndExportPanelProps> = ({
             const isCustomLegacyPos =
               currentPos !== '' &&
               !(FIELDING_POSITIONS as readonly string[]).includes(currentPos);
+
+            const trimmedName = member.name.trim();
+            const matchedRosterPlayer = trimmedName
+              ? roster.find(
+                  (p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+                )
+              : undefined;
+            const isManualMode = Boolean(manualInputSlots[member.slot]);
+            const selectValue = matchedRosterPlayer
+              ? `player:${matchedRosterPlayer.id}`
+              : trimmedName === ''
+              ? '__empty__'
+              : '__legacy__';
+
             return (
               <div
                 key={member.slot}
@@ -290,33 +330,149 @@ export const LineupAndExportPanel: React.FC<LineupAndExportPanelProps> = ({
                     aria-hidden="true"
                   />
                 </div>
-              <input
-                type="text"
-                inputMode="numeric"
-                maxLength={3}
-                placeholder="背號"
-                value={member.number}
-                onChange={(e) =>
-                  onUpdateLineupMember(member.slot, { number: e.target.value })
-                }
-                aria-label={`${member.slot}棒背號`}
-                className="w-12 sm:w-14 h-11 px-1.5 sm:px-2 rounded-xl border border-slate-200 bg-slate-50 text-center font-mono-tabular text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-[#1E3A8A] shrink-0"
-              />
-              <input
-                type="text"
-                placeholder={
-                  member.slot >= 10
-                    ? `第 ${member.slot} 棒姓名（空白代表未出場）`
-                    : `第 ${member.slot} 棒球員姓名`
-                }
-                value={member.name}
-                onChange={(e) =>
-                  onUpdateLineupMember(member.slot, { name: e.target.value })
-                }
-                aria-label={`${member.slot}棒姓名`}
-                className="flex-1 min-w-0 h-11 px-2.5 sm:px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
-              />
-            </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  maxLength={3}
+                  placeholder="背號"
+                  value={member.number}
+                  onChange={(e) =>
+                    onUpdateLineupMember(member.slot, { number: e.target.value })
+                  }
+                  aria-label={`${member.slot}棒背號`}
+                  className="w-12 sm:w-14 h-11 px-1.5 sm:px-2 rounded-xl border border-slate-200 bg-slate-50 text-center font-mono-tabular text-sm text-slate-900 focus:bg-white focus:outline-none focus:border-[#1E3A8A] shrink-0"
+                />
+
+                {isManualMode ? (
+                  <div className="flex-1 min-w-0 flex items-center gap-1">
+                    <input
+                      type="text"
+                      placeholder={
+                        member.slot >= 10
+                          ? `第 ${member.slot} 棒姓名（空白代表未出場）`
+                          : `第 ${member.slot} 棒球員姓名`
+                      }
+                      value={member.name}
+                      onChange={(e) =>
+                        onUpdateLineupMember(member.slot, {
+                          name: e.target.value,
+                        })
+                      }
+                      aria-label={`${member.slot}棒姓名`}
+                      className="flex-1 min-w-0 h-11 px-2.5 sm:px-3 rounded-xl border border-slate-200 bg-white text-sm text-slate-900 focus:outline-none focus:border-[#1E3A8A]"
+                    />
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setManualInputSlots((prev) => ({
+                          ...prev,
+                          [member.slot]: false,
+                        }))
+                      }
+                      title="切換回名單選單"
+                      aria-label={`第 ${member.slot} 棒切換回名單選單`}
+                      className="min-h-[44px] min-w-[40px] px-2 rounded-xl border border-slate-200 bg-slate-50 hover:bg-slate-100 text-slate-600 flex items-center justify-center shrink-0"
+                    >
+                      <ListChecks className="w-4 h-4" aria-hidden="true" />
+                    </button>
+                  </div>
+                ) : (
+                  <div className="relative flex-1 min-w-0">
+                    <select
+                      value={selectValue}
+                      onChange={(e) => {
+                        const val = e.target.value;
+                        if (val === '__manual__') {
+                          setManualInputSlots((prev) => ({
+                            ...prev,
+                            [member.slot]: true,
+                          }));
+                          return;
+                        }
+                        if (val === '__empty__') {
+                          onUpdateLineupMember(member.slot, {
+                            name: '',
+                            number: member.slot >= 10 ? '' : member.number,
+                            position: member.slot >= 10 ? '' : member.position,
+                          });
+                          return;
+                        }
+                        if (val === '__legacy__') return;
+                        if (val.startsWith('player:')) {
+                          const targetId = val.slice('player:'.length);
+                          const chosen = roster.find((p) => p.id === targetId);
+                          if (!chosen) return;
+                          onUpdateLineupMember(member.slot, {
+                            name: chosen.name,
+                            number: chosen.number,
+                            ...(chosen.defaultPosition
+                              ? { position: chosen.defaultPosition }
+                              : {}),
+                          });
+                        }
+                      }}
+                      aria-label={`${member.slot}棒姓名`}
+                      className="peer opacity-0 absolute inset-0 w-full h-full cursor-pointer z-10"
+                    >
+                      <option value="__empty__">
+                        {member.slot >= 10
+                          ? `第 ${member.slot} 棒（未安排出場）`
+                          : `選擇第 ${member.slot} 棒球員...`}
+                      </option>
+                      {selectValue === '__legacy__' && (
+                        <option value="__legacy__" className="text-slate-900">
+                          {trimmedName}（目前設定）
+                        </option>
+                      )}
+                      {roster.map((player) => {
+                        const assignedSlot = activeGame.lineup.find(
+                          (other) =>
+                            other.slot !== member.slot &&
+                            other.name.trim().toLowerCase() ===
+                              player.name.trim().toLowerCase()
+                        )?.slot;
+                        const labelParts = [
+                          player.number ? `#${player.number}` : '',
+                          player.name,
+                          player.defaultPosition
+                            ? `(${player.defaultPosition})`
+                            : '',
+                          assignedSlot ? `[已排${assignedSlot}棒]` : '',
+                        ].filter(Boolean);
+                        return (
+                          <option
+                            key={player.id}
+                            value={`player:${player.id}`}
+                            className="text-slate-900"
+                          >
+                            {labelParts.join(' ')}
+                          </option>
+                        );
+                      })}
+                      <option value="__manual__" className="text-[#1E3A8A]">
+                        ✎ 手動輸入其他姓名...
+                      </option>
+                    </select>
+                    <div
+                      aria-hidden="true"
+                      className={`w-full h-11 pl-2.5 sm:pl-3 pr-8 rounded-xl border border-slate-200 bg-white flex items-center text-sm font-medium peer-focus:border-[#1E3A8A] pointer-events-none ${
+                        trimmedName ? 'text-slate-900' : 'text-slate-400'
+                      }`}
+                    >
+                      <span className="truncate">
+                        {trimmedName ||
+                          (member.slot >= 10
+                            ? `第 ${member.slot} 棒（未安排出場）`
+                            : `選擇第 ${member.slot} 棒球員...`)}
+                      </span>
+                    </div>
+                    <ChevronDown
+                      className="w-4 h-4 text-slate-500 pointer-events-none absolute right-2.5 top-1/2 -translate-y-1/2"
+                      aria-hidden="true"
+                    />
+                  </div>
+                )}
+              </div>
             );
           })}
         </div>

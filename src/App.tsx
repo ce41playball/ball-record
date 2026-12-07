@@ -14,6 +14,7 @@ import { OutcomeSelectorBlock } from './components/OutcomeSelectorBlock';
 import { RbiAndRunBlock } from './components/RbiAndRunBlock';
 import { StatsAndLogPanel } from './components/StatsAndLogPanel';
 import { TeamCumulativeStatsPage } from './components/TeamCumulativeStatsPage';
+import { TeamRosterPage } from './components/TeamRosterPage';
 import { TopScoreHeader } from './components/TopScoreHeader';
 import {
   BasesState,
@@ -24,6 +25,7 @@ import {
   OutcomeCode,
   PlateAppearance,
   PlayerLineupSlot,
+  RosterPlayer,
 } from './types/baseball';
 import {
   calculatePlayerStats,
@@ -35,6 +37,7 @@ import {
 } from './utils/baseballEngine';
 import {
   createNewGame,
+  extractUnregisteredPlayersFromGames,
   loadStoredState,
   saveStoredState,
   StoredAppState,
@@ -45,7 +48,9 @@ export default function App() {
     loadStoredState()
   );
   const [mobileTab, setMobileTab] = useState<MobileTab>('record');
-  const [desktopPage, setDesktopPage] = useState<'game' | 'teamStats'>('game');
+  const [desktopPage, setDesktopPage] = useState<
+    'game' | 'teamStats' | 'roster'
+  >('game');
   const [desktopRightTab, setDesktopRightTab] = useState<'stats' | 'manage'>(
     'stats'
   );
@@ -98,6 +103,11 @@ export default function App() {
       activeGame.lineup[0]
     );
   }, [activeGame.lineup, activeGame.currentBatterSlot]);
+
+  const unregisteredFromGames = useMemo(
+    () => extractUnregisteredPlayersFromGames(appState.games, appState.roster),
+    [appState.games, appState.roster]
+  );
 
   const updateActiveGame = (updater: (game: GameRecord) => GameRecord) => {
     setAppState((prev) => ({
@@ -352,6 +362,7 @@ export default function App() {
       inningHalf: activeGame.teamAttackOrder === 'second' ? 'bottom' : 'top',
     });
     setAppState((prev) => ({
+      ...prev,
       activeGameId: fresh.id,
       games: [fresh, ...prev.games],
     }));
@@ -371,11 +382,139 @@ export default function App() {
       const nextActiveId =
         prev.activeGameId === gameId ? remaining[0].id : prev.activeGameId;
       return {
+        ...prev,
         activeGameId: nextActiveId,
         games: remaining,
       };
     });
     setToastMessage('已刪除比賽紀錄');
+  };
+
+  const handleAddRosterPlayer = (player: {
+    name: string;
+    number: string;
+    defaultPosition: string;
+  }): { ok: boolean; error?: string } => {
+    const trimmedName = player.name.trim();
+    if (!trimmedName) {
+      return { ok: false, error: '請輸入球員姓名' };
+    }
+    const exists = appState.roster.some(
+      (p) => p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+    );
+    if (exists) {
+      return { ok: false, error: `名單中已有「${trimmedName}」` };
+    }
+
+    const newPlayer: RosterPlayer = {
+      id: `player_${Date.now()}_${Math.random().toString(36).slice(2, 6)}`,
+      name: trimmedName,
+      number: player.number.trim(),
+      defaultPosition: player.defaultPosition.trim(),
+      createdAt: Date.now(),
+    };
+
+    setAppState((prev) => ({
+      ...prev,
+      roster: [...prev.roster, newPlayer],
+    }));
+    setToastMessage(`已將「${trimmedName}」加入球員名單`);
+    return { ok: true };
+  };
+
+  const handleBatchAddRosterPlayers = (
+    playersToAdd: { name: string; number: string; defaultPosition?: string }[]
+  ): number => {
+    let addedCount = 0;
+    const now = Date.now();
+    setAppState((prev) => {
+      const existingKeys = new Set(
+        prev.roster.map((p) => p.name.trim().toLowerCase())
+      );
+      const additions: RosterPlayer[] = [];
+      playersToAdd.forEach((p, idx) => {
+        const trimmedName = p.name.trim();
+        if (!trimmedName) return;
+        const key = trimmedName.toLowerCase();
+        if (existingKeys.has(key)) return;
+        existingKeys.add(key);
+        additions.push({
+          id: `player_${now}_${idx}_${Math.random().toString(36).slice(2, 5)}`,
+          name: trimmedName,
+          number: p.number.trim(),
+          defaultPosition: (p.defaultPosition ?? '').trim(),
+          createdAt: now + idx,
+        });
+      });
+      addedCount = additions.length;
+      if (additions.length === 0) return prev;
+      return {
+        ...prev,
+        roster: [...prev.roster, ...additions],
+      };
+    });
+    if (addedCount > 0) {
+      setToastMessage(`已批次加入 ${addedCount} 位球員`);
+    } else {
+      setToastMessage('名單中皆已包含這些球員');
+    }
+    return addedCount;
+  };
+
+  const handleUpdateRosterPlayer = (
+    id: string,
+    patch: Partial<Omit<RosterPlayer, 'id' | 'createdAt'>>
+  ): { ok: boolean; error?: string } => {
+    const trimmedName =
+      patch.name !== undefined ? patch.name.trim() : undefined;
+    if (trimmedName !== undefined && trimmedName === '') {
+      return { ok: false, error: '球員姓名不可空白' };
+    }
+    if (trimmedName !== undefined) {
+      const conflict = appState.roster.some(
+        (p) =>
+          p.id !== id &&
+          p.name.trim().toLowerCase() === trimmedName.toLowerCase()
+      );
+      if (conflict) {
+        return { ok: false, error: `名單中已有「${trimmedName}」` };
+      }
+    }
+
+    setAppState((prev) => ({
+      ...prev,
+      roster: prev.roster.map((p) =>
+        p.id === id
+          ? {
+              ...p,
+              ...(trimmedName !== undefined ? { name: trimmedName } : {}),
+              ...(patch.number !== undefined
+                ? { number: patch.number.trim() }
+                : {}),
+              ...(patch.defaultPosition !== undefined
+                ? { defaultPosition: patch.defaultPosition.trim() }
+                : {}),
+            }
+          : p
+      ),
+    }));
+    setToastMessage('已更新球員資料');
+    return { ok: true };
+  };
+
+  const handleDeleteRosterPlayer = (id: string) => {
+    const target = appState.roster.find((p) => p.id === id);
+    setAppState((prev) => ({
+      ...prev,
+      roster: prev.roster.filter((p) => p.id !== id),
+    }));
+    if (target) {
+      setToastMessage(`已從名單移除「${target.name}」`);
+    }
+  };
+
+  const handleImportFromGames = (): number => {
+    return handleBatchAddRosterPlayers(unregisteredFromGames);
   };
 
   return (
@@ -424,6 +563,19 @@ export default function App() {
             >
               團隊打擊成績
             </button>
+            <button
+              type="button"
+              role="tab"
+              aria-selected={desktopPage === 'roster'}
+              onClick={() => setDesktopPage('roster')}
+              className={`min-h-[40px] px-4 py-1.5 rounded-lg text-sm font-semibold transition-colors whitespace-nowrap shrink-0 ${
+                desktopPage === 'roster'
+                  ? 'bg-white text-[#1E3A8A] shadow-xs'
+                  : 'text-slate-600 hover:text-slate-900'
+              }`}
+            >
+              球員名單登錄 ({appState.roster.length})
+            </button>
           </div>
 
           <div className="text-xs text-slate-500 font-mono-tabular">
@@ -453,7 +605,31 @@ export default function App() {
 
         <div
           className={`${
-            mobileTab !== 'teamStats' ? 'grid' : 'hidden'
+            mobileTab === 'roster' ? 'block' : 'hidden'
+          } ${desktopPage === 'roster' ? 'lg:block' : 'lg:hidden'}`}
+        >
+          <TeamRosterPage
+            roster={appState.roster}
+            teamName={activeGame.teamName}
+            unregisteredFromGamesCount={unregisteredFromGames.length}
+            onAddPlayer={handleAddRosterPlayer}
+            onBatchAddPlayers={handleBatchAddRosterPlayers}
+            onUpdatePlayer={handleUpdateRosterPlayer}
+            onDeletePlayer={handleDeleteRosterPlayer}
+            onImportFromGames={handleImportFromGames}
+            onGoToLineupExport={() => {
+              setDesktopPage('game');
+              setDesktopRightTab('manage');
+              setMobileTab('manage');
+            }}
+          />
+        </div>
+
+        <div
+          className={`${
+            mobileTab !== 'teamStats' && mobileTab !== 'roster'
+              ? 'grid'
+              : 'hidden'
           } ${
             desktopPage === 'game' ? 'lg:grid' : 'lg:hidden'
           } grid-cols-1 lg:grid-cols-12 gap-5 items-start`}
@@ -602,11 +778,16 @@ export default function App() {
               <LineupAndExportPanel
                 activeGame={activeGame}
                 allGames={appState.games}
+                roster={appState.roster}
                 onUpdateGameMeta={handleUpdateGameMeta}
                 onUpdateLineupMember={handleUpdateLineupMember}
                 onCreateNewGame={handleCreateNewGame}
                 onSwitchGame={handleSwitchGame}
                 onDeleteGame={handleDeleteGame}
+                onOpenRosterPage={() => {
+                  setDesktopPage('roster');
+                  setMobileTab('roster');
+                }}
               />
             </div>
           </div>

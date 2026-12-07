@@ -94,18 +94,18 @@ export const StatsAndLogPanel: React.FC<StatsAndLogPanelProps> = ({
           </div>
         </div>
 
-        {/* Scrollable inning line score */}
-        <div className="overflow-x-auto -mx-1 px-1">
-          <table className="w-full text-center border-collapse font-mono-tabular text-xs">
+        {/* Full-fit inning line score (no horizontal scroll) */}
+        <div className="w-full">
+          <table className="w-full text-center border-collapse font-mono-tabular text-[11px] sm:text-xs">
             <thead>
               <tr className="border-b border-slate-200 text-slate-500">
-                <th className="py-2 px-2 text-left font-semibold whitespace-nowrap">
+                <th className="py-2 pr-1 text-left font-sans text-[10px] sm:text-xs font-semibold whitespace-nowrap w-[52px] sm:w-[82px]">
                   對戰組合
                 </th>
                 {inningRuns.map((item) => (
                   <th
                     key={item.inning}
-                    className={`py-2 px-2 font-semibold min-w-[28px] ${
+                    className={`py-2 px-0.5 sm:px-1 font-semibold ${
                       game.currentInning === item.inning
                         ? 'text-[#1E3A8A] underline underline-offset-4'
                         : ''
@@ -114,40 +114,50 @@ export const StatsAndLogPanel: React.FC<StatsAndLogPanelProps> = ({
                     {item.inning}
                   </th>
                 ))}
-                <th className="py-2 px-2.5 font-bold text-slate-900 border-l border-slate-200">
+                <th className="py-2 px-1 sm:px-1.5 font-bold text-slate-900 border-l border-slate-200">
                   R
                 </th>
-                <th className="py-2 px-2.5 font-bold text-slate-900">H</th>
+                <th className="py-2 pl-1 pr-0.5 sm:px-1.5 font-bold text-slate-900">
+                  H
+                </th>
               </tr>
             </thead>
             <tbody>
               {game.teamAttackOrder === 'second' ? (
                 <>
                   <tr className="border-b border-slate-100">
-                    <td className="py-2.5 px-2 text-left font-sans font-medium text-slate-600 whitespace-nowrap">
+                    <td
+                      title={game.opponentName}
+                      className="py-2.5 pr-1 text-left font-sans font-medium text-slate-600 truncate max-w-[52px] sm:max-w-[82px]"
+                    >
                       {game.opponentName}
                     </td>
                     {inningRuns.map((item) => (
                       <td
                         key={item.inning}
-                        className="py-2.5 px-2 text-slate-400"
+                        className="py-2.5 px-0.5 sm:px-1 text-slate-400"
                       >
                         -
                       </td>
                     ))}
-                    <td className="py-2.5 px-2.5 font-bold text-slate-900 border-l border-slate-200">
+                    <td className="py-2.5 px-1 sm:px-1.5 font-bold text-slate-900 border-l border-slate-200">
                       {game.opponentScore}
                     </td>
-                    <td className="py-2.5 px-2.5 text-slate-400">-</td>
+                    <td className="py-2.5 pl-1 pr-0.5 sm:px-1.5 text-slate-400">
+                      -
+                    </td>
                   </tr>
                   <tr>
-                    <td className="py-2.5 px-2 text-left font-sans font-semibold text-slate-900 whitespace-nowrap">
+                    <td
+                      title={game.teamName}
+                      className="py-2.5 pr-1 text-left font-sans font-semibold text-slate-900 truncate max-w-[52px] sm:max-w-[82px]"
+                    >
                       {game.teamName}
                     </td>
                     {inningRuns.map((item) => (
                       <td
                         key={item.inning}
-                        className={`py-2.5 px-2 ${
+                        className={`py-2.5 px-0.5 sm:px-1 ${
                           item.runs > 0
                             ? 'font-bold text-emerald-700'
                             : 'text-slate-600'
@@ -156,10 +166,10 @@ export const StatsAndLogPanel: React.FC<StatsAndLogPanelProps> = ({
                         {item.runs}
                       </td>
                     ))}
-                    <td className="py-2.5 px-2.5 font-bold text-[#1E3A8A] border-l border-slate-200">
+                    <td className="py-2.5 px-1 sm:px-1.5 font-bold text-[#1E3A8A] border-l border-slate-200">
                       {totals.runs}
                     </td>
-                    <td className="py-2.5 px-2.5 font-bold text-slate-900">
+                    <td className="py-2.5 pl-1 pr-0.5 sm:px-1.5 font-bold text-slate-900">
                       {totals.h}
                     </td>
                   </tr>
@@ -167,13 +177,16 @@ export const StatsAndLogPanel: React.FC<StatsAndLogPanelProps> = ({
               ) : (
                 <>
                   <tr className="border-b border-slate-100">
-                    <td className="py-2.5 px-2 text-left font-sans font-semibold text-slate-900 whitespace-nowrap">
+                    <td
+                      title={game.teamName}
+                      className="py-2.5 pr-1 text-left font-sans font-semibold text-slate-900 truncate max-w-[52px] sm:max-w-[82px]"
+                    >
                       {game.teamName}
                     </td>
                     {inningRuns.map((item) => (
                       <td
                         key={item.inning}
-                        className={`py-2.5 px-2 ${
+                        className={`py-2.5 px-0.5 sm:px-1 ${
                           item.runs > 0
                             ? 'font-bold text-emerald-700'
                             : 'text-slate-600'
@@ -182,29 +195,34 @@ export const StatsAndLogPanel: React.FC<StatsAndLogPanelProps> = ({
                         {item.runs}
                       </td>
                     ))}
-                    <td className="py-2.5 px-2.5 font-bold text-[#1E3A8A] border-l border-slate-200">
+                    <td className="py-2.5 px-1 sm:px-1.5 font-bold text-[#1E3A8A] border-l border-slate-200">
                       {totals.runs}
                     </td>
-                    <td className="py-2.5 px-2.5 font-bold text-slate-900">
+                    <td className="py-2.5 pl-1 pr-0.5 sm:px-1.5 font-bold text-slate-900">
                       {totals.h}
                     </td>
                   </tr>
                   <tr>
-                    <td className="py-2.5 px-2 text-left font-sans font-medium text-slate-600 whitespace-nowrap">
+                    <td
+                      title={game.opponentName}
+                      className="py-2.5 pr-1 text-left font-sans font-medium text-slate-600 truncate max-w-[52px] sm:max-w-[82px]"
+                    >
                       {game.opponentName}
                     </td>
                     {inningRuns.map((item) => (
                       <td
                         key={item.inning}
-                        className="py-2.5 px-2 text-slate-400"
+                        className="py-2.5 px-0.5 sm:px-1 text-slate-400"
                       >
                         -
                       </td>
                     ))}
-                    <td className="py-2.5 px-2.5 font-bold text-slate-900 border-l border-slate-200">
+                    <td className="py-2.5 px-1 sm:px-1.5 font-bold text-slate-900 border-l border-slate-200">
                       {game.opponentScore}
                     </td>
-                    <td className="py-2.5 px-2.5 text-slate-400">-</td>
+                    <td className="py-2.5 pl-1 pr-0.5 sm:px-1.5 text-slate-400">
+                      -
+                    </td>
                   </tr>
                 </>
               )}

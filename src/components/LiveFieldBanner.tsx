@@ -21,7 +21,6 @@ export const LiveFieldBanner: React.FC<LiveFieldBannerProps> = ({
   inningHalf,
   outs,
   bases,
-  teamHits,
   teamRuns,
   onSetOuts,
   onToggleBase,
@@ -38,23 +37,23 @@ export const LiveFieldBanner: React.FC<LiveFieldBannerProps> = ({
       aria-label="目前場上狀態"
       className="bg-white border border-slate-200 rounded-2xl p-4"
     >
-      <div className="flex items-center justify-between gap-4">
-        {/* Left: Inning, Hits/Runs & Outs */}
+      <div className="flex items-center justify-between gap-2.5 sm:gap-4">
+        {/* Left: Inning, Base Status/Runs & Outs */}
         <div className="flex-1 min-w-0 space-y-3">
-          <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-            <span className="font-display-num text-2xl font-bold text-[#1E3A8A] whitespace-nowrap">
+          <div className="flex items-baseline gap-2 sm:gap-3 min-w-0">
+            <span className="font-display-num text-xl sm:text-2xl font-bold text-[#1E3A8A] whitespace-nowrap shrink-0">
               {getInningHalfLabel(currentInning, inningHalf)}
             </span>
-            <div className="flex items-center gap-2 text-xs text-slate-500 font-mono-tabular">
-              <span>{teamRuns} 得分</span>
-              <span aria-hidden="true">·</span>
-              <span>{teamHits} 安打</span>
-              <span aria-hidden="true">·</span>
-              <span>
+            <div className="flex items-center gap-1 sm:gap-1.5 text-[11px] sm:text-xs text-slate-500 font-mono-tabular min-w-0 whitespace-nowrap">
+              <span className="truncate">
                 {occupiedLabels.length > 0
                   ? `${occupiedLabels.join('、')}有人`
                   : '壘上無人'}
               </span>
+              <span aria-hidden="true" className="shrink-0">
+                ·
+              </span>
+              <span className="shrink-0">{teamRuns} 得分</span>
             </div>
           </div>
 

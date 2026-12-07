@@ -77,6 +77,28 @@ export interface BasesState {
   third: boolean;
 }
 
+export const FIELDING_POSITIONS = [
+  '投',
+  '捕',
+  '一',
+  '二',
+  '三',
+  '遊',
+  '左',
+  '中',
+  '右',
+  'SF',
+  'DH',
+] as const;
+
+export interface RosterPlayer {
+  id: string;
+  name: string;
+  number: string;
+  defaultPosition?: string;
+  createdAt: number;
+}
+
 export interface PlayerLineupSlot {
   slot: number; // 1 to 15
   number: string; // jersey number, e.g. "07"

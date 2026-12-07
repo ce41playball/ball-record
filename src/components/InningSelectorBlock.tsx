@@ -72,7 +72,7 @@ export const InningSelectorBlock: React.FC<InningSelectorBlockProps> = ({
       </div>
 
       {/* 1~9 (up to 12) Innings Grid */}
-      <div className="grid grid-cols-5 sm:grid-cols-9 gap-2">
+      <div className="grid grid-cols-5 sm:grid-cols-9 gap-1.5">
         {innings.map((inning) => {
           const isSelected = currentInning === inning;
           return (
@@ -81,7 +81,7 @@ export const InningSelectorBlock: React.FC<InningSelectorBlockProps> = ({
               type="button"
               onClick={() => onSelectInning(inning)}
               aria-pressed={isSelected}
-              className={`min-h-[44px] px-2 py-2 rounded-xl border text-sm font-semibold transition-all active:scale-[0.97] whitespace-nowrap shrink-0 flex items-center justify-center ${
+              className={`min-h-[34px] px-1.5 py-1 rounded-lg border text-xs font-semibold transition-all active:scale-[0.97] whitespace-nowrap shrink-0 flex items-center justify-center ${
                 isSelected
                   ? 'bg-[#1E3A8A] border-[#1E3A8A] text-white'
                   : 'bg-white border-slate-200 text-slate-800 hover:border-slate-300 hover:bg-slate-50'
@@ -96,9 +96,9 @@ export const InningSelectorBlock: React.FC<InningSelectorBlockProps> = ({
           <button
             type="button"
             onClick={onAddExtraInning}
-            className="min-h-[44px] px-2 py-2 rounded-xl border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-slate-400 hover:text-slate-900 hover:bg-slate-50 transition-colors active:scale-[0.97] whitespace-nowrap shrink-0 flex items-center justify-center gap-1"
+            className="min-h-[34px] px-1.5 py-1 rounded-lg border border-dashed border-slate-300 text-xs font-semibold text-slate-600 hover:border-slate-400 hover:text-slate-900 hover:bg-slate-50 transition-colors active:scale-[0.97] whitespace-nowrap shrink-0 flex items-center justify-center gap-0.5"
           >
-            <Plus className="w-3.5 h-3.5" aria-hidden="true" />
+            <Plus className="w-3 h-3" aria-hidden="true" />
             <span>延長</span>
           </button>
         )}
